@@ -1,0 +1,29 @@
+/* demodev Design Kit — webfont shim
+ *
+ * Pretendard Variable: the primary KR + Latin face (self-hosted .ttf).
+ *   weights 100–900, single variable axis. Korean open-source by orioncactus.
+ *   File: /fonts/PretendardVariable.ttf
+ *
+ * Pretendard JP Variable: served from the orioncactus CDN
+ * Inter Variable: served from the rsms CDN
+ * JetBrains Mono: served from Google Fonts (SF Mono fallback)
+ */
+
+/* @import statements MUST come first (PostCSS / CSS spec). */
+@import url("https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-jp.css");
+@import url("https://rsms.me/inter/inter.css");
+@import url("https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&display=swap");
+
+/* Pretendard Variable — self-hosted, variable axis */
+@font-face {
+  font-family: "Pretendard Variable";
+  font-weight: 45 920;
+  font-display: swap;
+  src: url("/fonts/PretendardVariable.ttf") format("truetype-variations"),
+       url("/fonts/PretendardVariable.ttf") format("truetype");
+}
+
+/* Note: Hakgyoansim Allimjang OTF — the decorative handwritten KR face
+ * used in the figma section headers — is not yet provided. Until the
+ * studio supplies it, "Pretendard Variable" weight 700 is the agreed
+ * fallback. Never use it in product UI regardless. */
