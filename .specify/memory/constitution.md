@@ -1,23 +1,31 @@
 <!--
 Sync Impact Report
 ==================
-Version change: (initial) → 1.0.0
-Modified principles: n/a (initial creation)
-Added sections: Core Principles, Quality Standards, Development Workflow, Governance
+Version change: 1.0.0 → 2.0.0
+Modified principles:
+  - IV. Client-Only Persistence → IV. Supabase-Backed Persistence (redefined; backward incompatible)
+Modified sections:
+  - Intro paragraph (client-only → Supabase-backed)
+  - Quality Standards (added Data layer; clarified State)
+  - Development Workflow (added schema-migration rule)
+Added sections: none
 Removed sections: none
 Templates requiring updates:
-  - .specify/templates/plan-template.md ✅ no change required (generic Constitution Check is compatible)
+  - .specify/templates/plan-template.md ✅ no change required (generic Constitution Check, no persistence references)
   - .specify/templates/spec-template.md ✅ no change required
   - .specify/templates/tasks-template.md ✅ no change required
   - .specify/templates/checklist-template.md ✅ no change required
-Follow-up TODOs: none
+Follow-up TODOs:
+  - TODO(001-todo-mvp): specs/001-todo-mvp/{spec,plan,research,data-model,quickstart}.md still
+    describe localStorage persistence. Revise these when the Supabase data feature is specced;
+    they are now inconsistent with Principle IV.
 -->
 
 # Todo App Constitution
 
 The Todo App is a Korean-language personal task manager built from a Claude Design
-prototype. It must remain a focused, single-user, client-only product. These
-principles govern every change.
+prototype. It remains a focused, single-user product, persisting data through
+Supabase. These principles govern every change.
 
 ## Core Principles
 
@@ -54,16 +62,27 @@ zero errors before any task is marked complete.
 Rationale: A typed domain prevents the most common regression class (shape
 mismatch) and makes the prototype's loose JS structure safe to evolve.
 
-### IV. Client-Only Persistence
+### IV. Supabase-Backed Persistence
 
-State MUST persist via `localStorage` only. There is no backend, no API, no
-server component for data. Network calls MUST NOT be introduced. The Next.js
-build is a static client app; all data ops are synchronous in-browser. Initial
-load MUST be SSR-safe: components that read `localStorage` MUST do so inside
-`useEffect`, never during render.
+State MUST persist through Supabase (project `lzkxrslatpimrcpqiila`); browser
+`localStorage` is no longer the source of truth. All Supabase access MUST go
+through the typed helpers in `utils/supabase/` — `client.ts` for Client
+Components, `server.ts` for Server Components and Route Handlers. Components MUST
+NOT call `createBrowserClient`/`createServerClient` directly elsewhere.
 
-Rationale: Scope discipline. Adding a backend is a different product; reject
-the temptation in v1.
+Secrets discipline: only `NEXT_PUBLIC_SUPABASE_URL` and the publishable key may
+live in `.env.local`. Service-role or secret keys MUST NOT be committed or used
+in client-reachable code. Row Level Security MUST be enabled on every table that
+holds user data before that table is read from the client.
+
+Schema changes MUST ship as Supabase migrations, never as ad-hoc dashboard edits
+to tracked tables. SSR safety: Server Components read via `server.ts`; Client
+Components that need auth or live data use `client.ts` inside effects/hooks,
+never during render.
+
+Rationale: The product now supports real accounts and cross-device sync. Supabase
+provides auth and Postgres without a bespoke backend, so persistence,
+authentication, and data access funnel through one typed, auditable layer.
 
 ### V. Responsive by Construction
 
@@ -79,8 +98,10 @@ Rationale: Mobile is a first-class target per the original design brief.
 - **Framework**: Next.js App Router. Use the `app/` directory; no `pages/`.
 - **Styling**: Plain CSS with the prototype's tokens. No Tailwind, no CSS-in-JS
   library, no styled-components.
-- **State**: React `useState` + `useEffect`. No Redux, Zustand, or other
-  state libraries.
+- **Data layer**: Supabase via `@supabase/supabase-js` and `@supabase/ssr`. All
+  access goes through `utils/supabase/`. No other HTTP or data-fetching library.
+- **State**: Local UI state via React `useState` + `useEffect`; server data via
+  the Supabase clients. No Redux, Zustand, or other state libraries.
 - **Tests**: Manual functional verification via the browser is mandatory before
   declaring complete. Automated tests are NOT required in v1; if added, they
   MUST NOT block the dev loop.
@@ -93,6 +114,8 @@ Rationale: Mobile is a first-class target per the original design brief.
   `tasks.md`, and supporting docs.
 - Tasks MUST be executed in the order tasks.md prescribes. Parallel `[P]` tasks
   may run together only when they touch disjoint files.
+- Database schema changes ship as Supabase migrations committed alongside the
+  feature that requires them.
 - After finishing all tasks, run `npx tsc --noEmit` and `npm run dev`,
   then manually walk the verification checklist in `quickstart.md` (when present)
   or the plan's verification section.
@@ -112,4 +135,4 @@ Compliance review: Every plan MUST include a Constitution Check section that
 explicitly maps proposed work against each principle. Violations MUST be
 justified in writing or the plan MUST be revised.
 
-**Version**: 1.0.0 | **Ratified**: 2026-05-15 | **Last Amended**: 2026-05-15
+**Version**: 2.0.0 | **Ratified**: 2026-05-15 | **Last Amended**: 2026-05-22

@@ -1,9 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { CATEGORIES, isoDay, PRIORITY } from "@/lib/data";
+import { attachDayImage, listMonthImages, removeDayImage, validateImageFile } from "@/lib/dayImages";
 import { formatDueRelative, getViewTodos, KO_MONTHS, KO_WEEKDAYS, parseDate } from "@/lib/helpers";
-import type { Todo, View } from "@/lib/types";
+import type { DayImageWithUrl, Todo, View } from "@/lib/types";
 import { Icons } from "./Icons";
 import { TodoRow } from "./TodoList";
 import { StatBox } from "./StatsView";
@@ -244,6 +245,60 @@ export function MobileCalendar({ todos, onSelectTodo, todayStr, today }: MobileC
   const [cursor, setCursor] = useState(new Date(today.getFullYear(), today.getMonth(), 1));
   const [selectedDay, setSelectedDay] = useState(todayStr);
 
+  const [images, setImages] = useState<Record<string, DayImageWithUrl>>({});
+  const [attachError, setAttachError] = useState<string | null>(null);
+  const [busyDate, setBusyDate] = useState<string | null>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const pendingDateRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    listMonthImages(cursor.getFullYear(), cursor.getMonth())
+      .then((loaded) => { if (!cancelled) setImages(loaded); })
+      .catch((err) => {
+        if (!cancelled) setAttachError(err instanceof Error ? err.message : "이미지를 불러오지 못했어요.");
+      });
+    return () => { cancelled = true; };
+  }, [cursor]);
+
+  function startAttach(iso: string) {
+    pendingDateRef.current = iso;
+    fileInputRef.current?.click();
+  }
+
+  async function onFileChosen(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    const iso = pendingDateRef.current;
+    pendingDateRef.current = null;
+    if (!file || !iso) return;
+    const validationError = validateImageFile(file);
+    if (validationError) { setAttachError(validationError); return; }
+    setAttachError(null);
+    setBusyDate(iso);
+    try {
+      const img = await attachDayImage(iso, file);
+      setImages((m) => ({ ...m, [iso]: img }));
+    } catch (err) {
+      setAttachError(err instanceof Error ? err.message : "이미지 첨부에 실패했어요.");
+    } finally {
+      setBusyDate(null);
+    }
+  }
+
+  async function handleRemove(iso: string) {
+    setAttachError(null);
+    setBusyDate(iso);
+    try {
+      await removeDayImage(iso);
+      setImages((m) => { const next = { ...m }; delete next[iso]; return next; });
+    } catch (err) {
+      setAttachError(err instanceof Error ? err.message : "이미지 삭제에 실패했어요.");
+    } finally {
+      setBusyDate(null);
+    }
+  }
+
   const monthStart = new Date(cursor.getFullYear(), cursor.getMonth(), 1);
   const startDay = monthStart.getDay();
   const daysInMonth = new Date(cursor.getFullYear(), cursor.getMonth() + 1, 0).getDate();
@@ -262,9 +317,17 @@ export function MobileCalendar({ todos, onSelectTodo, todayStr, today }: MobileC
   const isoOf = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
   const todaysList = (byDate[selectedDay] || []).sort((a, b) => a.priority - b.priority);
   const selDate = parseDate(selectedDay);
+  const selImage = images[selectedDay];
 
   return (
     <div>
+      <input
+        ref={fileInputRef}
+        type="file"
+        accept="image/jpeg,image/png,image/webp,image/gif"
+        style={{ display: "none" }}
+        onChange={onFileChosen}
+      />
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "8px 4px 16px" }}>
         <button className="icon-btn icon-btn--sm" onClick={() => setCursor(new Date(cursor.getFullYear(), cursor.getMonth() - 1, 1))}>
           <Icons.ChevronLeft size={18} />
@@ -286,6 +349,7 @@ export function MobileCalendar({ todos, onSelectTodo, todayStr, today }: MobileC
           const items = byDate[iso] || [];
           const isToday = iso === todayStr;
           const isSelected = iso === selectedDay;
+          const img = images[iso];
           return (
             <button
               key={i}
@@ -293,25 +357,36 @@ export function MobileCalendar({ todos, onSelectTodo, todayStr, today }: MobileC
               style={{
                 aspectRatio: "1", display: "flex", flexDirection: "column",
                 alignItems: "center", justifyContent: "center", gap: 4,
-                border: "none", borderRadius: 8, cursor: "pointer",
-                background: isSelected ? "var(--color-accent-soft)" : "transparent",
+                border: isSelected ? "2px solid var(--color-accent)" : "none",
+                borderRadius: 8, cursor: "pointer",
+                backgroundColor: isSelected && !img ? "var(--color-accent-soft)" : "transparent",
+                backgroundImage: img ? `url(${img.url})` : undefined,
+                backgroundSize: "cover",
+                backgroundPosition: "center",
                 color: isToday ? "var(--color-accent)" : "var(--foreground)",
                 fontWeight: isToday ? 700 : 500, fontSize: 14,
-                position: "relative",
+                position: "relative", overflow: "hidden",
               }}
             >
-              <span style={isToday ? {
-                background: "var(--color-accent)", color: "#fff",
-                width: 28, height: 28, borderRadius: 99,
-                display: "grid", placeItems: "center",
-              } : undefined}>{d.getDate()}</span>
+              <span style={
+                isToday ? {
+                  background: "var(--color-accent)", color: "#fff",
+                  width: 28, height: 28, borderRadius: 99,
+                  display: "grid", placeItems: "center",
+                } : img ? {
+                  color: "#fff", textShadow: "0 1px 3px rgba(0,0,0,0.7)",
+                } : undefined
+              }>{d.getDate()}</span>
               {items.length > 0 && (
                 <div style={{ display: "flex", gap: 2 }}>
                   {items.slice(0, 3).map((t) => {
                     const c = CATEGORIES.find((cc) => cc.id === t.category);
-                    return <span key={t.id} style={{ width: 4, height: 4, borderRadius: 99, background: c?.color || "var(--muted-foreground)" }} />;
+                    return <span key={t.id} style={{ width: 4, height: 4, borderRadius: 99, background: c?.color || (img ? "#fff" : "var(--muted-foreground)") }} />;
                   })}
                 </div>
+              )}
+              {busyDate === iso && (
+                <div style={{ position: "absolute", inset: 0, background: "rgba(0,0,0,0.3)", display: "grid", placeItems: "center", color: "#fff", fontSize: 10 }}>…</div>
               )}
             </button>
           );
@@ -319,6 +394,34 @@ export function MobileCalendar({ todos, onSelectTodo, todayStr, today }: MobileC
       </div>
 
       <div style={{ marginTop: 16, padding: 16, borderRadius: 12, background: "var(--subtle)", border: "1px solid var(--border)" }}>
+        {selImage ? (
+          <div style={{ marginBottom: 12 }}>
+            {/* eslint-disable-next-line @next/next/no-img-element -- 서명 URL, object-fit cover로 충분 */}
+            <img src={selImage.url} alt="" style={{ width: "100%", height: 160, objectFit: "cover", borderRadius: 8, display: "block" }} />
+            <div style={{ display: "flex", gap: 8, marginTop: 8 }}>
+              <button className="pill-button" style={{ flex: 1 }} onClick={() => startAttach(selectedDay)} disabled={busyDate === selectedDay}>이미지 교체</button>
+              <button className="pill-button" style={{ flex: 1 }} onClick={() => handleRemove(selectedDay)} disabled={busyDate === selectedDay}>이미지 삭제</button>
+            </div>
+          </div>
+        ) : (
+          <button
+            className="pill-button"
+            style={{ width: "100%", marginBottom: 12, display: "flex", alignItems: "center", justifyContent: "center", gap: 6 }}
+            onClick={() => startAttach(selectedDay)}
+            disabled={busyDate === selectedDay}
+          >
+            <Icons.Image size={16} /> 이 날에 이미지 첨부
+          </button>
+        )}
+        {attachError && (
+          <div style={{ marginBottom: 12, padding: "8px 10px", borderRadius: 8, background: "var(--background)", color: "var(--color-danger)", fontSize: 12, fontWeight: 500, display: "flex", alignItems: "center", gap: 6 }}>
+            <Icons.AlertCircle size={13} />
+            <span style={{ flex: 1 }}>{attachError}</span>
+            <button onClick={() => setAttachError(null)} aria-label="닫기" style={{ border: "none", background: "none", cursor: "pointer", color: "inherit", display: "flex", padding: 0 }}>
+              <Icons.Close size={12} />
+            </button>
+          </div>
+        )}
         <div style={{ fontSize: 13, color: "var(--muted-foreground)", fontWeight: 600 }}>
           {selDate ? `${selDate.getMonth() + 1}월 ${selDate.getDate()}일` : ""} · {todaysList.length}개
         </div>

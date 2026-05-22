@@ -207,4 +207,11 @@ export const Icons = {
       <path d="M4 5a3 3 0 0 1 3-3h10a3 3 0 0 1 3 3v14a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3V5zm5.5 5.5L8 12l3 3 5-5-1.5-1.5L11 12.5 9.5 10.5z" />
     </Icon>
   ),
+  Image: (p: IconProps) => (
+    <Icon {...p}>
+      <rect x="3" y="3" width="18" height="18" rx="2" />
+      <circle cx="9" cy="9" r="2" />
+      <path d="m21 15-4.5-4.5L5 21" />
+    </Icon>
+  ),
 };

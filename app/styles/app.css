@@ -465,6 +465,7 @@ textarea.tx-input {
 .cal-weekday.is-sun { color: var(--color-danger); }
 .cal-weekday.is-sat { color: var(--color-accent); }
 .cal-cell {
+  position: relative;
   min-height: 110px;
   padding: 8px;
   border-right: 1px solid var(--border-subtle);
@@ -473,6 +474,7 @@ textarea.tx-input {
   flex-direction: column;
   gap: 4px;
   cursor: pointer;
+  overflow: hidden;
   transition: background var(--duration-fast) var(--ease-out);
 }
 .cal-cell:hover { background: var(--subtle); }
@@ -509,6 +511,98 @@ textarea.tx-input {
   height: 6px;
   border-radius: 99px;
   flex-shrink: 0;
+}
+
+/* Calendar day images (feature 002-calendar-cell-images) */
+.cal-cell-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  z-index: 0;
+}
+.cal-cell-scrim {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  background: linear-gradient(180deg, rgba(0, 0, 0, 0.05) 0%, rgba(0, 0, 0, 0.5) 100%);
+}
+.cal-cell-body {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.cal-cell.has-image .cal-date-num {
+  color: #fff;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.6);
+}
+.cal-cell.has-image.is-today .cal-date-num {
+  background: var(--color-accent);
+  text-shadow: none;
+}
+.cal-cell-actions {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  z-index: 2;
+  display: flex;
+  gap: 4px;
+  opacity: 0;
+  transition: opacity var(--duration-fast) var(--ease-out);
+}
+.cal-cell:hover .cal-cell-actions,
+.cal-cell:focus-within .cal-cell-actions {
+  opacity: 1;
+}
+.cal-cell-action {
+  width: 24px;
+  height: 24px;
+  border: none;
+  border-radius: 6px;
+  background: var(--background);
+  color: var(--foreground);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+.cal-cell-action:hover {
+  background: var(--subtle);
+}
+.cal-cell-busy {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  display: grid;
+  place-items: center;
+  background: rgba(0, 0, 0, 0.3);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 600;
+}
+.cal-image-error {
+  margin-bottom: 12px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: var(--subtle);
+  border: 1px solid var(--border);
+  color: var(--color-danger);
+  font-size: 12px;
+  font-weight: 500;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.cal-image-error-close {
+  border: none;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+  display: flex;
+  padding: 0;
 }
 
 /* Stats cards */

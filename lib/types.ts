@@ -36,6 +36,15 @@ export interface AppSettings {
   sidebarWidth: number;
 }
 
+export interface DayImage {
+  id: string;
+  imageDate: string; // ISO 'YYYY-MM-DD'
+  storagePath: string;
+  createdAt: string;
+}
+
+export type DayImageWithUrl = DayImage & { url: string };
+
 export interface Category {
   id: CategoryId;
   label: string;
